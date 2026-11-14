@@ -2,8 +2,7 @@
     "name": "HN.Framework.Core.Tests.Cutscene",
     "rootNamespace": "HN.Framework.Core.Tests.Cutscene",
     "references": [
-        "HN.Framework.Core",
-        "GUID:3c1b0d1c2470401da464c2f78e21cbbe"
+        "HN.Framework.Core"
     ],
     "includePlatforms": [
         "Editor"
@@ -15,7 +14,7 @@
         "nunit.framework.dll",
         "System.Runtime.dll",
         "netstandard.dll",
-        "MemoryPack.dll"
+        "MemoryPack.Core.dll"
     ],
     "autoReferenced": false,
     "defineConstraints": [
