@@ -1,13 +1,15 @@
 using System;
-using System.Reflection;
-using HN.Framework.Core.Driver.Common.Serialization;
 using HN.Framework.Core.Level.Logic.Graph;
 using UnityEngine;
 
 namespace HN.Framework.Editor.Graph
 {
     /// <summary>
-    /// 图数据资产。以 MemoryPack 二进制负载持久化 <see cref="GraphData"/>，支持领域派生的图类型。
+    /// 图数据资产。以 <see cref="GraphDataSerializer"/> 的二进制负载持久化 <see cref="GraphData"/>，
+    /// 支持领域派生的图类型（派生字段通过 <see cref="GraphData.WriteExtra"/> / <see cref="GraphData.ReadExtra"/> 扩展）。
+    /// <para>
+    /// 该实现不依赖 MemoryPack 源生成器，可在仅引用 <c>MemoryPack.Core.dll</c> 的工程中正常工作。
+    /// </para>
     /// </summary>
     public class GraphAsset : ScriptableObject
     {
@@ -17,13 +19,10 @@ namespace HN.Framework.Editor.Graph
         [SerializeField]
         private string _graphTypeName;
 
-        private static readonly MethodInfo SerializeMethod = FindSerializeMethod();
-        private static readonly MethodInfo DeserializeMethod = FindDeserializeMethod();
-
         /// <summary>是否包含有效负载。</summary>
         public bool HasPayload => _payload != null && _payload.Length > 0;
 
-        /// <summary>图数据的类型名。</summary>
+        /// <summary>图数据的类型名（程序集限定名）。</summary>
         public string GraphTypeName => _graphTypeName;
 
         /// <summary>
@@ -34,17 +33,11 @@ namespace HN.Framework.Editor.Graph
         {
             if (!HasPayload)
             {
-                return new GraphData();
+                return GraphDataSerializer.CreateGraph(_graphTypeName);
             }
 
-            var type = string.IsNullOrEmpty(_graphTypeName) ? typeof(GraphData) : Type.GetType(_graphTypeName);
-            if (type == null || !typeof(GraphData).IsAssignableFrom(type))
-            {
-                type = typeof(GraphData);
-            }
-
-            var method = DeserializeMethod.MakeGenericMethod(type);
-            return (GraphData)method.Invoke(null, new object[] { _payload });
+            GraphData graph = GraphDataSerializer.Deserialize(_payload, _graphTypeName);
+            return graph ?? GraphDataSerializer.CreateGraph(_graphTypeName);
         }
 
         /// <summary>
@@ -60,45 +53,25 @@ namespace HN.Framework.Editor.Graph
                 return;
             }
 
-            var type = graph.GetType();
-            _graphTypeName = type.AssemblyQualifiedName;
-            var method = SerializeMethod.MakeGenericMethod(type);
-            _payload = (byte[])method.Invoke(null, new object[] { graph });
+            _graphTypeName = graph.GetType().AssemblyQualifiedName;
+            _payload = GraphDataSerializer.Serialize(graph);
         }
 
-        private static MethodInfo FindSerializeMethod()
+        /// <summary>
+        /// 图数据类型的显示名（去掉程序集信息，供编辑器展示）。
+        /// </summary>
+        public string GraphTypeShortName
         {
-            var methods = typeof(MemoryPackSerializer).GetMethods(BindingFlags.Public | BindingFlags.Static);
-            for (int i = 0; i < methods.Length; i++)
+            get
             {
-                var method = methods[i];
-                if (method.Name == nameof(MemoryPackSerializer.Serialize) &&
-                    method.IsGenericMethodDefinition &&
-                    method.GetParameters().Length == 1)
+                if (string.IsNullOrEmpty(_graphTypeName))
                 {
-                    return method;
+                    return nameof(GraphData);
                 }
+
+                var type = Type.GetType(_graphTypeName);
+                return type != null ? type.Name : _graphTypeName;
             }
-
-            return null;
-        }
-
-        private static MethodInfo FindDeserializeMethod()
-        {
-            var methods = typeof(MemoryPackSerializer).GetMethods(BindingFlags.Public | BindingFlags.Static);
-            for (int i = 0; i < methods.Length; i++)
-            {
-                var method = methods[i];
-                if (method.Name == nameof(MemoryPackSerializer.Deserialize) &&
-                    method.IsGenericMethodDefinition &&
-                    method.GetParameters().Length == 1 &&
-                    method.GetParameters()[0].ParameterType == typeof(byte[]))
-                {
-                    return method;
-                }
-            }
-
-            return null;
         }
     }
 }

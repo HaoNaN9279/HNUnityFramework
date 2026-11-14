@@ -7,7 +7,7 @@ using UnityEngine;
 namespace HN.Framework.Editor.Graph
 {
     /// <summary>
-    /// 图数据序列化工具：MemoryPack 二进制资产（.asset）保存/加载，以及 JSON 导入/导出。
+    /// 图数据序列化工具：二进制图资产（.asset）保存/加载，以及 JSON 导入/导出。
     /// </summary>
     public static class GraphSerializationUtility
     {

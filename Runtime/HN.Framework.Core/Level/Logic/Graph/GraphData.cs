@@ -2,6 +2,7 @@
 
 using MemoryPack;
 using System.Collections.Generic;
+using System.IO;
 
 namespace HN.Framework.Core.Level.Logic.Graph
 {
@@ -64,6 +65,24 @@ namespace HN.Framework.Core.Level.Logic.Graph
         {
             Id = id;
             Name = name;
+        }
+
+        // -------- 序列化扩展 --------
+
+        /// <summary>
+        /// 写入派生类型自有字段。<see cref="GraphDataSerializer"/> 在写完节点/边/编组后调用。
+        /// </summary>
+        /// <param name="writer">二进制写入器。</param>
+        protected internal virtual void WriteExtra(BinaryWriter writer)
+        {
+        }
+
+        /// <summary>
+        /// 读取派生类型自有字段。<see cref="GraphDataSerializer"/> 在读完节点/边/编组后调用。
+        /// </summary>
+        /// <param name="reader">二进制读取器。</param>
+        protected internal virtual void ReadExtra(BinaryReader reader)
+        {
         }
 
         // -------- 节点 --------
