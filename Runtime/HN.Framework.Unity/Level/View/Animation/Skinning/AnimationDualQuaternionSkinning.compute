@@ -1,0 +1,129 @@
+// DQ 蒙皮 Compute 内核（文档 05 路径 B）。
+// 布局与 Core 的 AnimationGpuSkinning 保持一致：
+//   _DualQuaternions : 每骨 8 个 float（real xyzw + dual xyzw）
+//   _BoneIndices     : 每顶点 4 个 uint
+//   _Weights         : 每顶点 4 个 float
+// URP / HDRP 共用该内核（两者都支持 #pragma kernel 与 StructuredBuffer）。
+
+#pragma kernel SkinDualQuaternion
+
+StructuredBuffer<float4> _RestPositions;
+StructuredBuffer<float4> _RestNormals;
+StructuredBuffer<uint> _BoneIndices;
+StructuredBuffer<float> _Weights;
+StructuredBuffer<float> _DualQuaternions;
+
+RWStructuredBuffer<float4> _OutPositions;
+RWStructuredBuffer<float4> _OutNormals;
+
+uint _VertexCount;
+uint _InfluenceCount;
+
+float4 QuatMul(float4 a, float4 b)
+{
+    return float4(
+        a.w * b.x + b.w * a.x + a.y * b.z - a.z * b.y,
+        a.w * b.y + b.w * a.y + a.z * b.x - a.x * b.z,
+        a.w * b.z + b.w * a.z + a.x * b.y - a.y * b.x,
+        a.w * b.w - a.x * b.x - a.y * b.y - a.z * b.z);
+}
+
+float4 QuatNormalize(float4 q)
+{
+    float length = sqrt(dot(q, q));
+    return length > 1e-8 ? q / length : float4(0.0, 0.0, 0.0, 1.0);
+}
+
+float3 NormalizeSafe(float3 normal)
+{
+    float magnitude = length(normal);
+    return magnitude > 1e-8 ? normal / magnitude : float3(0.0, 1.0, 0.0);
+}
+
+float4 SampleReal(uint bone)
+{
+    uint offset = bone * 8u;
+    return float4(_DualQuaternions[offset], _DualQuaternions[offset + 1u],
+                  _DualQuaternions[offset + 2u], _DualQuaternions[offset + 3u]);
+}
+
+float4 SampleDual(uint bone)
+{
+    uint offset = bone * 8u;
+    return float4(_DualQuaternions[offset + 4u], _DualQuaternions[offset + 5u],
+                  _DualQuaternions[offset + 6u], _DualQuaternions[offset + 7u]);
+}
+
+// p' = R(p) + t，R(p) 由实部旋转，t = 2 * vec(q_d ⊗ q_r*)
+float3 TransformDualQuaternion(float4 real, float4 dual, float3 position)
+{
+    float4 pure = float4(position, 0.0);
+    float4 conjugate = float4(-real.xyz, real.w);
+    float4 rotated = QuatMul(QuatMul(real, pure), conjugate);
+    float4 translation = QuatMul(dual, conjugate);
+    return rotated.xyz + translation.xyz * 2.0;
+}
+
+[numthreads(64, 1, 1)]
+void SkinDualQuaternion(uint3 id : SV_DispatchThreadID)
+{
+    uint vertex = id.x;
+    if (vertex >= _VertexCount)
+    {
+        return;
+    }
+
+    uint base = vertex * 4u;
+    float4 accumulatedReal = float4(0.0, 0.0, 0.0, 0.0);
+    float4 accumulatedDual = float4(0.0, 0.0, 0.0, 0.0);
+    float totalWeight = 0.0;
+
+    uint reference = _BoneIndices[base];
+    float4 referenceReal = SampleReal(reference);
+
+    [unroll]
+    for (uint i = 0u; i < 4u; i++)
+    {
+        float weight = _Weights[base + i];
+        if (weight <= 0.0)
+        {
+            continue;
+        }
+
+        uint bone = _BoneIndices[base + i];
+        float4 real = SampleReal(bone);
+        float4 dual = SampleDual(bone);
+
+        // 最短路径符号修正：与首个影响骨骼保持同一半球。
+        if (dot(real, referenceReal) < 0.0)
+        {
+            real = -real;
+            dual = -dual;
+        }
+
+        accumulatedReal += real * weight;
+        accumulatedDual += dual * weight;
+        totalWeight += weight;
+    }
+
+    float3 restPosition = _RestPositions[vertex].xyz;
+    float3 restNormal = _RestNormals[vertex].xyz;
+
+    if (totalWeight <= 1e-9)
+    {
+        _OutPositions[vertex] = float4(restPosition, 1.0);
+        _OutNormals[vertex] = float4(restNormal, 0.0);
+        return;
+    }
+
+    float inverse = 1.0 / totalWeight;
+    float4 blendedReal = QuatNormalize(accumulatedReal * inverse);
+    float4 blendedDual = accumulatedDual * inverse;
+
+    float3 skinnedPosition = TransformDualQuaternion(blendedReal, blendedDual, restPosition);
+    float3 rotatedNormal = QuatMul(QuatMul(blendedReal, float4(restNormal, 0.0)),
+        float4(-blendedReal.xyz, blendedReal.w)).xyz;
+
+    _OutPositions[vertex] = float4(skinnedPosition, 1.0);
+    _OutNormals[vertex] = float4(NormalizeSafe(rotatedNormal), 0.0);
+}

@@ -1,0 +1,116 @@
+// DQ（双四元数）蒙皮 Compute：每角色一组的 SoA 输入 → 变形后顶点/法线。
+// 布局与 HN.Framework.Core.Level.Logic.Animation.Skinning.AnimationGpuSkinning 的常量严格对应。
+// 数学与 AnimationDualQuaternion.TransformPoint 一致：p' = R(p) + t，t = 2 * (q_d * conj(q_r)) 的向量部。
+#pragma kernel SkinVertices
+
+// 渲染管线变体（文档 05 路径 B）：URP / HDRP / 内置管线各编译一份，
+// 由表现层按 GraphicsSettings.currentRenderPipeline 打开对应关键字。
+#pragma multi_compile HN_PIPELINE_BUILTIN HN_PIPELINE_URP HN_PIPELINE_HDRP
+
+StructuredBuffer<float4> _RestPositions;
+StructuredBuffer<float4> _RestNormals;
+StructuredBuffer<uint> _BoneIndices;
+StructuredBuffer<float> _Weights;
+StructuredBuffer<float> _DualQuaternions;
+
+RWStructuredBuffer<float4> _OutPositions;
+RWStructuredBuffer<float4> _OutNormals;
+
+int _VertexCount;
+int _InfluenceCount;
+
+static const int kInfluencesPerVertex = 4;
+static const int kFloatsPerDualQuaternion = 8;
+
+void LoadDualQuaternion(int boneIndex, out float4 real, out float4 dual)
+{
+    int offset = boneIndex * kFloatsPerDualQuaternion;
+    real = float4(
+        _DualQuaternions[offset],
+        _DualQuaternions[offset + 1],
+        _DualQuaternions[offset + 2],
+        _DualQuaternions[offset + 3]);
+    dual = float4(
+        _DualQuaternions[offset + 4],
+        _DualQuaternions[offset + 5],
+        _DualQuaternions[offset + 6],
+        _DualQuaternions[offset + 7]);
+}
+
+// 旋转作用到向量：v' = v + 2 * cross(r.xyz, cross(r.xyz, v) + r.w * v)
+float3 RotateVector(float4 real, float3 value)
+{
+    return value + 2.0 * cross(real.xyz, cross(real.xyz, value) + real.w * value);
+}
+
+// 双四元数作用到点：先旋转再加对偶部给出的平移
+float3 TransformPoint(float4 real, float4 dual, float3 restPosition)
+{
+    float3 translation = 2.0 * (real.w * dual.xyz - dual.w * real.xyz - cross(dual.xyz, real.xyz));
+    return RotateVector(real, restPosition) + translation;
+}
+
+[numthreads(64, 1, 1)]
+void SkinVertices(uint3 id : SV_DispatchThreadID)
+{
+    int vertexIndex = (int)id.x;
+    if (vertexIndex >= _VertexCount)
+    {
+        return;
+    }
+
+    float4 rest = _RestPositions[vertexIndex];
+    float3 restNormal = _RestNormals[vertexIndex].xyz;
+
+    float3 position = float3(0.0, 0.0, 0.0);
+    float3 normal = float3(0.0, 0.0, 0.0);
+    float totalWeight = 0.0;
+    float4 reference = float4(0.0, 0.0, 0.0, 0.0);
+
+    int baseIndex = vertexIndex * kInfluencesPerVertex;
+    for (int i = 0; i < kInfluencesPerVertex; i++)
+    {
+        float weight = _Weights[baseIndex + i];
+        if (weight <= 0.0)
+        {
+            continue;
+        }
+
+        int boneIndex = (int)_BoneIndices[baseIndex + i];
+        float4 real;
+        float4 dual;
+        LoadDualQuaternion(boneIndex, real, dual);
+
+        // 最短路径符号修正：与参考实部点积为负则整体取反
+        if (totalWeight <= 0.0)
+        {
+            reference = real;
+        }
+        else if (dot(reference, real) < 0.0)
+        {
+            real = -real;
+            dual = -dual;
+        }
+
+        position += weight * TransformPoint(real, dual, rest.xyz);
+        normal += weight * RotateVector(real, restNormal);
+        totalWeight += weight;
+    }
+
+    if (totalWeight > 0.0)
+    {
+        position /= totalWeight;
+        normal /= totalWeight;
+    }
+    else
+    {
+        position = rest.xyz;
+        normal = restNormal;
+    }
+
+    // URP / HDRP 的 lit shader 均按世界空间语义消费变形后的法线
+    normal = normalize(normal);
+
+    _OutPositions[vertexIndex] = float4(position, 1.0);
+    _OutNormals[vertexIndex] = float4(normal, 0.0);
+}
