@@ -12,6 +12,7 @@ using HN.Framework.Core.Driver.Common;
 using HN.Framework.Core.Capability.Event;
 using HN.Framework.Core.Level.Logic;
 using HN.Framework.Core.Level.Logic.AI;
+using HN.Framework.Core.Level.Logic.Animation;
 using HN.Framework.Core.Level.Logic.Entity;
 using HN.Framework.Core.Level;
 
@@ -31,6 +32,12 @@ namespace HN.Framework.Core.Driver
         /// AIAgentComponent 在 Awake 时通过此属性注册 Agent，GameWorld 负责每帧驱动。
         /// </summary>
         public AISystem AISystem { get; }
+
+        /// <summary>
+        /// 动画逻辑系统（L6），管理所有 AnimationLogicInstance 的注册与统一 Tick 驱动。
+        /// 逻辑层输出 AnimationStateSnapshot 与 MotionIntent，表现层（V4）只消费快照。
+        /// </summary>
+        public AnimationLogicSystem AnimationLogicSystem { get; }
 
         /// <summary>
         /// GameplayTag 管理器，管理层级标签的注册、冻结和查询。
@@ -115,6 +122,7 @@ namespace HN.Framework.Core.Driver
             EntityManager = new EntityManager(EventBus);
             GameplayTagManager = new GameplayTagManager();
             AISystem = new AISystem();
+            AnimationLogicSystem = new AnimationLogicSystem();
         }
 
         public void Initialize()
@@ -131,6 +139,7 @@ namespace HN.Framework.Core.Driver
             ProcedureManager.Tick();
             ControllerManager.Tick();
             AISystem.Tick();
+            AnimationLogicSystem.Tick();
             AssetManager?.Tick();
             // InputManager 是事件驱动的，Tick 仅当它实现 ITickable 时才生效
             (InputManager as ITickable)?.Tick();
@@ -147,6 +156,7 @@ namespace HN.Framework.Core.Driver
             ProcedureManager.LateTick();
             ControllerManager.LateTick();
             AISystem.LateTick();
+            AnimationLogicSystem.LateTick();
             AssetManager?.LateTick();
             (InputManager as ITickable)?.LateTick();
             (UIManager as ITickable)?.LateTick();
