@@ -429,7 +429,7 @@ QuestInstance? quest = mgr?.GetQuest(handle);
 
 ## 序列化
 
-`QuestInstance` 和 `AchievementInstance` 使用 MemoryPack source generator 的 `[MemoryPackable]` attribute 标记为 `partial class`，无需自定义格式化器。`QuestDef`、`AchievementDef`、`ConditionDef`、`ConditionGroupDef`、`RewardDef`、`QuestChainDef` 均为 MemoryPackable partial struct。
+`QuestInstance`、`AchievementInstance`、`CounterState` 的 MemoryPack 格式化器为手写实现（`Level/Logic/Quest/Serialization/QuestFormatters.cs`），由 `QuestFormatters.RegisterAll()` 注册，并已接入 `FormattersInitializer.RegisterAll()`。`QuestDef`、`AchievementDef`、`ConditionDef`、`ConditionGroupDef`、`RewardDef`、`QuestChainDef` 虽标记 `[MemoryPackable]` 且为 `partial struct`，但当前未提供格式化器（Source Generator 未启用），不能直接用 `MemoryPackSerializer` 序列化。
 
 ```csharp
 // 序列化任务实例

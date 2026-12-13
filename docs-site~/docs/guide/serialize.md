@@ -165,7 +165,7 @@ MemoryPack 是高性能 C# 二进制序列化库，性能约为 JsonUtility 的 
 
 | 类型 | 层 | 命名空间 | 说明 |
 |------|-----|----------|------|
-| `MemoryPackSerializer` | Core | `HN.Framework.Core.Driver.Common.Serialization` | 静态包装器，封装 vendored MemoryPack API |
+| `MemoryPackSerializer` | Core | `HN.Framework.Core.Driver.Common.Serialization` | 静态包装器，封装 MemoryPack API |
 | `ISerializer` | Core | `HN.Framework.Core.Capability.Serialization` | 统一序列化接口，支持泛型和非泛型 |
 | `MemoryPackFormatterProvider` | Core | `HN.Framework.Core.Capability.Serialization` | 格式化器注册提供器，框架友好封装 |
 | `UnityFormatters` | Unity | `HN.Framework.Unity.Capability.Serialization` | 16 种 Unity 内置类型格式化器 |
@@ -187,44 +187,68 @@ public interface ISerializer
 
 ### MemoryPackSerializer 使用示例
 
-```csharp
-using HN.Framework.Core.Driver.Common.Serialization;
+框架随包只提供 MemoryPack 运行时 DLL，不含 Source Generator，因此自定义类型必须手写 `MemoryPackFormatter<T>` 并注册后才能序列化：
 
-[MemoryPackable]
-public partial class PlayerData
+```csharp
+using MemoryPack;
+using HN.Framework.Core.Driver.Common.Serialization;
+using HN.Framework.Core.Capability.Serialization;
+
+public class PlayerData
 {
     public int Id { get; set; }
     public string Name { get; set; }
     public float Score { get; set; }
 }
 
-// 序列化
+// 1. 手写格式化器；读写字段顺序必须一致
+public sealed class PlayerDataFormatter : MemoryPackFormatter<PlayerData>
+{
+    public override void Serialize<TBufferWriter>(ref MemoryPackWriter<TBufferWriter> writer, ref PlayerData? value)
+    {
+        if (value == null)
+        {
+            writer.WriteNullObjectHeader();
+            return;
+        }
+
+        writer.WriteObjectHeader(3);
+        writer.WriteUnmanaged(value.Id);
+        writer.WriteString(value.Name);
+        writer.WriteUnmanaged(value.Score);
+    }
+
+    public override void Deserialize(ref MemoryPackReader reader, ref PlayerData? value)
+    {
+        if (!reader.TryReadObjectHeader(out byte count))
+        {
+            value = null;
+            return;
+        }
+
+        int id = 0;
+        string? name = null;
+        float score = 0;
+        if (count >= 1) reader.ReadUnmanaged(out id);
+        if (count >= 2) name = reader.ReadString();
+        if (count >= 3) reader.ReadUnmanaged(out score);
+
+        value = new PlayerData { Id = id, Name = name ?? string.Empty, Score = score };
+    }
+}
+
+// 2. 启动时注册
+MemoryPackFormatterProvider.Register(new PlayerDataFormatter());
+
+// 3. 序列化 / 反序列化
 var player = new PlayerData { Id = 1, Name = "Alice", Score = 99.5f };
 byte[] data = MemoryPackSerializer.Serialize(player);
-
-// 反序列化
 var restored = MemoryPackSerializer.Deserialize<PlayerData>(data);
-
-// 流式读写
-using var stream = File.OpenWrite("player.bin");
-MemoryPackSerializer.Serialize(stream, player);
 ```
 
 ### `[MemoryPackable]` 属性
 
-所有需要通过 MemoryPack 序列化的类型必须标记 `[MemoryPackable]` 属性（使用 Source Generator 模式须为 `partial class`）：
-
-```csharp
-[MemoryPackable]
-public partial class PlayerData
-{
-    [MemoryPackIgnore]
-    public int NotSerialized; // 跳过字段
-
-    [MemoryPackInclude]
-    private int includedField; // 显式包含私有字段
-}
-```
+`[MemoryPackable]` 是 MemoryPack Source Generator 的标记。当前框架未启用生成器（见「IL2CPP 兼容性与 Source Generator 限制」），单独标注该特性不会生成任何序列化代码，也不能替代手写格式化器。Core 层内部类型保留该标记以便未来启用生成器，业务类型无需标注。
 
 ### Unity 类型格式化器
 
@@ -260,8 +284,11 @@ public partial class PlayerData
 | `FrameInput` | `FrameInputFormatter` | `Capability/Network/FrameInputFormatters.cs` | 帧输入数据（FrameNumber + Actions 字典） |
 | `PredictionReconcileData<T>` | `PredictionReconcileDataFormatter<T>` | `Capability/Network/Prediction/PredictionInputFormatter.cs` | 开放泛型，T : unmanaged，序列化三个字段 |
 | `PredictionInputBase` | `PredictionInputBaseFormatter` | 同上 | 抽象基类，仅序列化 Tick 字段；反序列化需具体子类 |
+| `GameplayTag` / `TagQuery` / `GameplayTagContainer` | `GameplayTagFormatters.cs` 中的格式化器 | `Level/Logic/GameplayTag/GameplayTagFormatters.cs` | GameplayTag 三个类型 |
+| 网络消息 5 种 | `MessageFormatters.cs` 中的格式化器 | `Capability/Network/MessageFormatters.cs` | 内网通信消息 |
+| `QuestInstance` / `AchievementInstance` / `CounterState` | `QuestFormatters.cs` 中的格式化器 | `Level/Logic/Quest/Serialization/QuestFormatters.cs` | 任务/成就/计数器运行时实例 |
 
-所有 Core 层格式化器在 `FormattersInitializer.RegisterAll()` 中统一注册。应用程序启动时调用 `UnityFormattersInitializer.RegisterAll()` 即可一次性注册全部格式化器（Core + Unity）。
+框架内置的 Core 层格式化器由 `FormattersInitializer.RegisterAll()` 注册，应用程序启动时调用 `UnityFormattersInitializer.RegisterAll()` 即可一次性注册（Core + Unity）。`ItemFormatters.RegisterAll()`（`Level/Logic/Inventory/ItemFormatters.cs`）目前未接入该链，序列化 `ItemInstance` 前需单独调用。
 
 ### 格式化器初始化流程
 
@@ -274,6 +301,7 @@ UnityFormattersInitializer.RegisterAll()
   │   ├── FrameInputFormatters.RegisterAll()
   │   ├── MessageFormatters.RegisterAll()
   │   ├── GameplayTagFormatters.RegisterAll()
+  │   ├── QuestFormatters.RegisterAll()
   │   └── PredictionInputFormatter.Register()
   └── Unity 类型格式化器 (16 种)
 ```
@@ -282,11 +310,11 @@ UnityFormattersInitializer.RegisterAll()
 
 ### IL2CPP 兼容性与 Source Generator 限制
 
-- **IL2CPP 环境**：MemoryPack 依赖运行时反射进行序列化。在 IL2CPP 下，需要通过手动编写 `MemoryPackFormatter<T>` 来替代 Source Generator。
-- **手动格式化器覆盖**：框架已为所有标记 `[MemoryPackable]` 的内部类型提供手动格式化器，包括 `Entity`、`AssetRef<T>`、`FrameInput`、`PredictionReconcileData<T>`、`PredictionInputBase` 以及所有 Unity 内置类型（Vector3/Quaternion 等 16 种）和 FixedMathSharp 定点数类型（8 种），确保 IL2CPP 环境下的完全兼容。
-- **Source Generator 模式**：`MemoryPack.Generator.dll` 源码生成器保留在 `Vendor/MemoryPack/Analyzers/` 下。如需启用，需在 asmdef 中配置 Roslyn 源码生成器支持。
+- **IL2CPP 环境**：MemoryPack 的默认序列化代码由 Source Generator 生成；未启用生成器时，必须为每个类型手写 `MemoryPackFormatter<T>` 并注册，否则运行时报 `... is not registered in this provider.`。
+- **Source Generator 未随包提供**：`Runtime/HN.Framework.Core/Vendor/MemoryPack/` 现在只有 `MemoryPack.Core.dll`、`System.Collections.Immutable.dll`、`System.Runtime.CompilerServices.Unsafe.dll` 三个 DLL，没有 `Analyzers/` 目录，也没有 `MemoryPack.Generator.dll`。生成器曾在 v1.21.4 源码 vendored 阶段存在，2026-10-08 修复 IL2CPP IL1999 时随源码一起移除（38a62cf）。
+- **手动格式化器覆盖**：框架为 FixedMathSharp 定点数 8 种、Unity 内置类型 16 种，以及 Core 层的 `Entity`、`AssetRef<T>`、`FrameInput`、`PredictionReconcileData<T>`、`PredictionInputBase`、网络消息、`GameplayTag` 系列、`QuestInstance`/`AchievementInstance`/`CounterState` 提供了手写格式化器；`ItemFormatters` 需单独注册。其余标记 `[MemoryPackable]` 的类型（如 `QuestDef`、`ItemDef`、`GraphData`、`AttributeDefinition`）没有内置格式化器，`GraphData` 改用 `GraphDataSerializer` 自定义二进制格式。
 - **Unity 类型格式化器**：`UnityFormatters` 中的 16 种格式化器为手动编写，不依赖 Source Generator，在 IL2CPP 下正常工作。
-- **DLL 引用**：项目使用 MemoryPack v1.21.4，以 DLL 形式引用（从 NuGet 获取），位于 `Runtime/HN.Framework.Core/Vendor/MemoryPack/MemoryPack.dll`，不通过 NuGetForUnity 管理。
+- **DLL 引用**：项目使用 MemoryPack v1.21.4，以预编译 DLL 形式引用（`Runtime/HN.Framework.Core/Vendor/MemoryPack/MemoryPack.Core.dll`），不通过 NuGetForUnity 管理。
 
 ### 性能对比
 

@@ -5,7 +5,7 @@
 ## 概述
 
 - **纯数据**：只描述节点、边、编组，不含运行时求值逻辑
-- **可序列化**：全部类型 `[MemoryPackable]` 源生成序列化，可直接落盘 / 网络传输
+- **可序列化**：`GraphDataSerializer` 提供自定义二进制格式（Magic + Version 头），可直接落盘 / 网络传输
 - **可扩展**：领域图继承 `GraphData` 追加类型化字段
 - **可校验**：`Validate(out error)` 检查边端点、端口引用、编组引用与 Id 唯一性
 
@@ -63,12 +63,12 @@ if (!graph.Validate(out var error))
     Debug.LogError(error);
 }
 
-// MemoryPack 序列化/反序列化
-byte[] data = MemoryPackSerializer.Serialize(graph);
-GraphData restored = MemoryPackSerializer.Deserialize<GraphData>(data)!;
+// 二进制序列化/反序列化（GraphDataSerializer，非 MemoryPack）
+byte[] data = GraphDataSerializer.Serialize(graph);
+GraphData restored = GraphDataSerializer.Deserialize(data)!;
 ```
 
-> 领域图对象（继承 `GraphData`）同样可直接用 `MemoryPackSerializer` 序列化。
+> 领域图对象（继承 `GraphData`）通过 `GraphData.WriteExtra`/`ReadExtra` 扩展字段；反序列化时传入程序集限定类型名（`Deserialize(data, typeName)`）可还原派生类型，解析失败回退 `GraphData`。
 
 ## 编组
 
