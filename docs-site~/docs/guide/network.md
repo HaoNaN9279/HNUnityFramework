@@ -242,7 +242,7 @@ private void OnFrameStart(ulong frameNumber)
 | `StoreReplicateInput(input)` | 存入历史缓冲区，满时自动淘汰 |
 | `GetReconcileInputs(from, to)` | 按 Tick 范围检索历史输入 |
 | `ApplyReconcileState<T>(data)` | 应用服务端权威状态 |
-| `GetNetworkTickInfo()` | 获取 (tick, rtt, tickRate) 时序信息 |
+| `GetNetworkTickInfo()` | 获取 (tick, rtt, tickRate) 时序信息；网络未启动时返回 (0, 0, 0) |
 
 **Core 层数据模型** (`HN.Framework.Core.Capability.Network.Prediction`)：
 

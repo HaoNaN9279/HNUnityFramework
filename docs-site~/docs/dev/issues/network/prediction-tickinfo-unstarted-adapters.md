@@ -2,7 +2,7 @@
 title: 两个 Prediction 适配器的 GetNetworkTickInfo 未判断未启动状态
 type: incomplete
 module: Prediction
-status: open
+status: done
 found: 2026-12-13
 project: HNFrameworkTest
 ---
@@ -28,3 +28,5 @@ project: HNFrameworkTest
 
 - `Runtime/HN.Framework.Unity/Capability/Network/Prediction/PredictionManagerAdapter.cs`（已修，aaa22e3）
 - `Runtime/HN.Framework.Unity/Capability/Network/` 下 `FishNetNetworkManager`、`PredictedNetworkEntityView`
+- 统一判断抽到 `PredictionManagerAdapter.IsNetworkRunning(NetworkManager)`（internal），三个入口复用；未启动判断为 `NetworkManager` 为空或 server/client 均未启动。
+- 修复提交：`08b4a0e`（`fix/prediction-tickinfo-adapters`，基于 `test/readiness-integration`）；验证：EditMode `HN.Framework.Unity.Tests` 709/709 通过（2026-12-13）。
