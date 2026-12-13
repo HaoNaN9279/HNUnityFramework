@@ -159,8 +159,11 @@ console.DebugHub = world.DebugHub;
 你的项目必须创建一个 `GameEntry` 类继承 `GameWorldDriver`，并挂载到场景中的 GameObject 上。
 
 ```csharp
+using System.IO;
+using HN.Framework.Core.Capability;
 using HN.Framework.Unity.Driver.Platform;
 using HN.Framework.Core.Driver;
+using UnityEngine;
 
 public class GameEntry : GameWorldDriver
 {
@@ -171,7 +174,8 @@ public class GameEntry : GameWorldDriver
 
         // 注入游戏特定的服务实现
         world.NetworkManager = new GameNetworkService();
-        world.StorageProvider = new GameStorageService();
+        world.StorageProvider = new FileStorageProvider(
+            Path.Combine(Application.persistentDataPath, "Saves"));
 
         // 注：LogProvider 和 AssetManager 已在基类 Awake 中自动注入
     }
