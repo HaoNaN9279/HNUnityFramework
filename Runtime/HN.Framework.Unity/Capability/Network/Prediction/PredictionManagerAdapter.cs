@@ -1,4 +1,5 @@
 using System;
+using FishNet.Managing;
 using FishNet.Managing.Predicting;
 using FishNet.Managing.Timing;
 using UnityEngine;
@@ -142,6 +143,12 @@ namespace HN.Framework.Unity.Capability.Network.Prediction
         /// </summary>
         public (uint tick, long rtt, ushort tickRate) GetNetworkTickInfo()
         {
+            NetworkManager networkManager = m_timeManager.NetworkManager;
+            if (networkManager == null || (!networkManager.IsServerStarted && !networkManager.IsClientStarted))
+            {
+                return (0u, 0L, 0);
+            }
+
             return (m_timeManager.Tick, m_timeManager.RoundTripTime, m_timeManager.TickRate);
         }
 

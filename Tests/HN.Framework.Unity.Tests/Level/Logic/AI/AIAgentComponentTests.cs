@@ -1,8 +1,10 @@
-using System.Collections;
+using System;
+using System.Collections.Generic;
+using System.Reflection;
+using HN.Framework.Core.Level.Logic.AI;
 using HN.Framework.Unity.Level.Logic.AI;
 using NUnit.Framework;
 using UnityEngine;
-using UnityEngine.TestTools;
 
 namespace HN.Framework.Unity.Tests.Level.Logic.AI
 {
@@ -19,6 +21,8 @@ namespace HN.Framework.Unity.Tests.Level.Logic.AI
             m_GameObject.hideFlags = HideFlags.HideAndDontSave;
             m_Component = m_GameObject.AddComponent<AIAgentComponent>();
             m_Component.AutoActivate = false;
+            InvokeAwake(m_Component);
+            m_Component.Agent.Pipeline.SetLayer(PipelineLayer.Strategic, new StubStrategy());
         }
 
         [TearDown]
@@ -26,23 +30,22 @@ namespace HN.Framework.Unity.Tests.Level.Logic.AI
         {
             if (m_GameObject != null)
             {
-                Object.DestroyImmediate(m_GameObject);
+                UnityEngine.Object.DestroyImmediate(m_GameObject);
             }
         }
 
         [Test]
         public void Awake_InitializesAgent()
         {
-            // Awake is called automatically when component is added
             Assert.IsNotNull(m_Component.Agent);
-            Assert.AreEqual(HN.Framework.Core.Level.Logic.AI.AgentStatus.Inactive, m_Component.Agent.Status);
+            Assert.AreEqual(AgentStatus.Inactive, m_Component.Agent.Status);
         }
 
         [Test]
         public void Activate_SetsAgentActive()
         {
             m_Component.Activate();
-            Assert.AreEqual(HN.Framework.Core.Level.Logic.AI.AgentStatus.Active, m_Component.Agent.Status);
+            Assert.AreEqual(AgentStatus.Active, m_Component.Agent.Status);
         }
 
         [Test]
@@ -50,7 +53,7 @@ namespace HN.Framework.Unity.Tests.Level.Logic.AI
         {
             m_Component.Activate();
             m_Component.Deactivate();
-            Assert.AreEqual(HN.Framework.Core.Level.Logic.AI.AgentStatus.Inactive, m_Component.Agent.Status);
+            Assert.AreEqual(AgentStatus.Inactive, m_Component.Agent.Status);
         }
 
         [Test]
@@ -58,10 +61,10 @@ namespace HN.Framework.Unity.Tests.Level.Logic.AI
         {
             m_Component.Activate();
             m_Component.Pause();
-            Assert.AreEqual(HN.Framework.Core.Level.Logic.AI.AgentStatus.Paused, m_Component.Agent.Status);
+            Assert.AreEqual(AgentStatus.Paused, m_Component.Agent.Status);
 
             m_Component.Resume();
-            Assert.AreEqual(HN.Framework.Core.Level.Logic.AI.AgentStatus.Active, m_Component.Agent.Status);
+            Assert.AreEqual(AgentStatus.Active, m_Component.Agent.Status);
         }
 
         [Test]
@@ -71,35 +74,62 @@ namespace HN.Framework.Unity.Tests.Level.Logic.AI
             go.hideFlags = HideFlags.HideAndDontSave;
             var comp = go.AddComponent<AIAgentComponent>();
             comp.AutoActivate = true;
-
-            // Force Awake by re-adding
-            Object.DestroyImmediate(comp);
-            comp = go.AddComponent<AIAgentComponent>();
-            comp.AutoActivate = true;
+            comp.AutoActivateStrategy = new StubStrategy();
+            InvokeAwake(comp);
 
             Assert.IsNotNull(comp.Agent);
-            Object.DestroyImmediate(go);
+            Assert.AreEqual(AgentStatus.Active, comp.Agent.Status);
+            UnityEngine.Object.DestroyImmediate(go);
         }
 
         [Test]
         public void GetBlackboard_ReturnsAgentBlackboard()
         {
-            var bb = m_Component.GetBlackboard();
-            Assert.IsNotNull(bb);
+            Assert.IsNotNull(m_Component.GetBlackboard());
         }
 
         [Test]
         public void GetWorldState_ReturnsAgentWorldState()
         {
-            var ws = m_Component.GetWorldState();
-            Assert.IsNotNull(ws);
+            Assert.IsNotNull(m_Component.GetWorldState());
         }
 
         [Test]
         public void GetPerception_ReturnsAgentPerception()
         {
-            var p = m_Component.GetPerception();
-            Assert.IsNotNull(p);
+            Assert.IsNotNull(m_Component.GetPerception());
+        }
+
+        // EditMode 下 AddComponent 不会触发未标 ExecuteInEditMode/ExecuteAlways 的 Awake，
+        // 测试显式调用以覆盖组件在运行时被激活后的初始化逻辑。
+        private static void InvokeAwake(AIAgentComponent component)
+        {
+            var method = typeof(AIAgentComponent).GetMethod(
+                "Awake", BindingFlags.Instance | BindingFlags.NonPublic);
+            Assert.IsNotNull(method, "AIAgentComponent.Awake not found");
+            method.Invoke(component, null);
+        }
+
+        private sealed class StubStrategy : IDecisionStrategy
+        {
+            public string Name => "Stub";
+
+            public int Priority => 0;
+
+            public bool IsEnabled { get; set; } = true;
+
+            public void Initialize()
+            {
+            }
+
+            public IReadOnlyList<IActionCommand> Evaluate(IEvaluationContext context)
+            {
+                return Array.Empty<IActionCommand>();
+            }
+
+            public void Reset()
+            {
+            }
         }
     }
 }
