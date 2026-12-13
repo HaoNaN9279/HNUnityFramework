@@ -2,7 +2,7 @@
 title: GameWorldDriver 在场景无 FishNet NetworkManager 时 Awake 抛 NRE（帧同步初始化）
 type: bug
 module: Driver/Network
-status: open
+status: done
 found: 2026-12-13
 project: HNFrameworkTest
 ---
@@ -47,3 +47,7 @@ NullReferenceException: Object reference not set to an instance of an object
 - `Runtime/HN.Framework.Unity/Capability/Network/FishNetMessageBus.cs:182-187`、`168-177`
 - `Runtime/HN.Framework.Unity/Capability/Network/LockstepNetworkDriver.cs:58`
 - `Runtime/HN.Framework.Unity/Driver/Platform/GameWorldDriver.cs:96-115`
+
+## 修复记录
+
+- 2026-12-13：FishNetMessageBus.StartListening/Dispose 增加 ClientManager 判空，提交 `97343df`；新增 EditMode 用例 FishNetMessageBusTests（2/2）；PlayMode 冒烟 Driver 全链路 4/4。
