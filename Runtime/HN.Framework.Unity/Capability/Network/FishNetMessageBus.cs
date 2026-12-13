@@ -167,7 +167,7 @@ namespace HN.Framework.Unity.Capability.Network
         /// </summary>
         public void Dispose()
         {
-            if (m_isListening && m_receiveCallback != null)
+            if (m_isListening && m_receiveCallback != null && InstanceFinder.ClientManager != null)
             {
                 InstanceFinder.ClientManager.UnregisterBroadcast<NetworkMessageWrapper>(m_receiveCallback);
                 m_isListening = false;
@@ -181,8 +181,16 @@ namespace HN.Framework.Unity.Capability.Network
         /// </summary>
         private void StartListening()
         {
+            var clientManager = InstanceFinder.ClientManager;
+            if (clientManager == null)
+            {
+                // NOTE: 场景尚未挂 FishNet NetworkManager 时跳过广播订阅；
+                // 网络启动后重新调用 RegisterHandler 才会生效。
+                return;
+            }
+
             m_receiveCallback = (wrapper, channel) => OnMessageReceived(wrapper);
-            InstanceFinder.ClientManager.RegisterBroadcast<NetworkMessageWrapper>(m_receiveCallback);
+            clientManager.RegisterBroadcast<NetworkMessageWrapper>(m_receiveCallback);
             m_isListening = true;
         }
 
