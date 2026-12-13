@@ -144,12 +144,30 @@ namespace HN.Framework.Unity.Capability.Network.Prediction
         public (uint tick, long rtt, ushort tickRate) GetNetworkTickInfo()
         {
             NetworkManager networkManager = m_timeManager.NetworkManager;
-            if (networkManager == null || (!networkManager.IsServerStarted && !networkManager.IsClientStarted))
+            if (!IsNetworkRunning(networkManager))
             {
                 return (0u, 0L, 0);
             }
 
             return (m_timeManager.Tick, m_timeManager.RoundTripTime, m_timeManager.TickRate);
+        }
+
+        /// <summary>
+        /// 判断指定网络管理器是否处于运行状态（服务端或客户端已启动）。
+        /// 供框架内各 Tick 信息入口共用，保证「网络未启动返回空 Tick」语义一致。
+        /// </summary>
+        /// <param name="networkManager">FishNet NetworkManager 实例，可为 null</param>
+        /// <returns>服务端或客户端已启动时为 true</returns>
+        internal static bool IsNetworkRunning(NetworkManager networkManager)
+        {
+            if (networkManager == null)
+                return false;
+
+            // EditMode 下 NetworkManager 的 Awake 可能未执行，Manager 尚未创建子管理器，此时视为未启动
+            if (networkManager.ServerManager != null && networkManager.IsServerStarted)
+                return true;
+
+            return networkManager.ClientManager != null && networkManager.IsClientStarted;
         }
 
         #endregion

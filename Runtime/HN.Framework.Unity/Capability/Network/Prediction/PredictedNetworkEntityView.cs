@@ -117,11 +117,26 @@ namespace HN.Framework.Unity.Capability.Network.Prediction
 
         /// <summary>
         /// 获取当前网络时序信息。
+        /// 网络未启动时返回 (0, 0, 0)，与 <see cref="PredictionManagerAdapter.GetNetworkTickInfo"/> 语义一致。
         /// </summary>
         /// <returns>(remoteTick, roundTripTime, tickRate)</returns>
         protected (uint remoteTick, long rtt, ushort rate) GetNetworkTickInfo()
         {
-            var timeManager = NetworkManager.TimeManager;
+            // 视图尚未经 NetworkObject 初始化时，基类 NetworkManager 属性会因缓存为空抛 NRE；
+            // 先经 NetworkObject 安全取得 NetworkManager，缺失即视为网络未启动。
+            NetworkObject networkObject = NetworkObject;
+            NetworkManager networkManager = networkObject != null ? networkObject.NetworkManager : null;
+            if (!PredictionManagerAdapter.IsNetworkRunning(networkManager))
+            {
+                return (0u, 0L, 0);
+            }
+
+            TimeManager timeManager = networkManager.TimeManager;
+            if (timeManager == null)
+            {
+                return (0u, 0L, 0);
+            }
+
             return (timeManager.Tick, timeManager.RoundTripTime, timeManager.TickRate);
         }
 

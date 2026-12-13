@@ -127,7 +127,9 @@ namespace HN.Framework.Unity.Capability.Network
         /// </returns>
         public (uint tick, long rtt, ushort tickRate) GetNetworkTickInfo()
         {
-            if (_fishNetManager?.TimeManager == null)
+            // 网络未启动时统一返回空 Tick 信息，与 PredictionManagerAdapter 语义一致
+            if (_fishNetManager?.TimeManager == null
+                || !PredictionManagerAdapter.IsNetworkRunning(_fishNetManager))
                 return (0, 0, 0);
 
             var tm = _fishNetManager.TimeManager;
