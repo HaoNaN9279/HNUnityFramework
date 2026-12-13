@@ -2,7 +2,7 @@
 title: Audio 模块仅有 Settings，缺少运行时播放管理器
 type: incomplete
 module: Audio
-status: open
+status: done
 found: 2026-12-13
 project: HNFrameworkTest
 ---
@@ -27,3 +27,8 @@ project: HNFrameworkTest
 ## 相关代码/文档
 
 - `Runtime/HN.Framework.Unity/Capability/Audio/Settings/AudioSettings.cs`
+
+## 修复记录
+
+- 2026-12-13：在 `feat/audio-runtime` 修复，提交 `9bf71b5`。新增 `AudioManager`（音效/3D 定位/BGM/主音量/并发限制/资源加载与释放），不修改既有接口；`Tests/HNUnityFramework.Unit.Audio.Tests/AudioManagerTests.cs` 新增 12 个 EditMode 测试，Audio 测试程序集 14/14 通过。文档见 `docs-site~/docs/guide/audio.md`。
+

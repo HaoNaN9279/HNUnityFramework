@@ -38,6 +38,7 @@ HNUnityFramework 采用三层架构设计，自底向上分为**驱动层 (Drive
 - **[本地化 (C3)](./localization.md)** — 多语言字符串查询、TextLocalizer 自动文本更新、AssetLocalizer 按语言加载资源
 - **网络 (✅)** — `INetworkManager` 网络服务接口（C6.1 状态同步 + 帧同步 + C6.2 客户端预测已完成，详见[网络指南](./network.md)）
 - **存储** — `IStorageProvider` 持久化存储接口
+- **[音频 (Audio)](./audio.md)** — `AudioManager` 运行时音效/BGM/音量/并发限制
 - **[物理系统 (Physics)](./physics.md)** — `IPhysicsWorld` 纯 C# 物理抽象层，统一 2D/3D 物理接口，支持 PhysX 封装、射线检测、碰撞事件
 - **[流程管理 (Procedure)](./procedure.md)** — `ProcedureManager` 事件驱动的游戏流程控制
 - **事件 (🚧 Stub)** — `IEventBus` 事件总线接口

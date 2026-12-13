@@ -16,6 +16,7 @@ CapabilityModule 位于 DriverLayer 与 Level 之间，提供跨关卡复用的�
 | `ILocaleProvider` | ✅ | 本地化提供程序接口（多语言字符串查询、语言区域切换、变更事件）。已实现 LocaleManager，注入 GameWorld.LocaleProvider |
 | `IPhysicsWorld` | ✅ | 物理系统抽象接口。已实现 `PhysXWorld`，封装 UnityEngine.Physics/Physics2D，支持刚体创建、射线检测、碰撞事件 |
 
+EAD
 ## 存储实现
 
 `IStorageProvider` 以字符串键值对保存数据，框架提供两个实现：
@@ -44,6 +45,10 @@ files.Delete("quest_progress");
 
 键名在文件实现中会转义为安全的文件名，允许包含 `/`、`\` 等字符，不会逃逸出根目录。两个实现均不保证线程安全。
 
+## 音频实现
+
+`AudioManager` 提供运行时音频服务：音效播放、3D 定位、BGM 切换、主音量与并发限制。管理器为普通 C# 对象，由调用方构造并注入，不修改既有接口。用法与 API 见[音频指南](./audio.md)。
+
 ## 模块配置系统
 
 每个模块可以定义自己的 ScriptableObject 配置，与模块代码**同目录放置**，通过 `HNModuleSettingsUtility` 统一管理。
@@ -53,7 +58,7 @@ files.Delete("quest_progress");
 | 面板 | 路径 | 说明 |
 |------|------|------|
 | 根配置 | HN Unity Framework | 框架核心参数（LogicRate 等） |
-| Audio | HN Unity Framework → Audio | 音频设置：MasterVolume / MaxConcurrentSounds / EnableSpatialAudio |
+| Audio | HN Unity Framework → Audio | 音频设置：MasterVolume / MaxConcurrentSounds / EnableSpatialAudio，运行时由 [AudioManager](./audio.md) 读取 |
 | Build Pipeline | HN Unity Framework → Build Pipeline | 构建管线设置 |
 | Localization | HN Unity Framework → Localization | 本地化设置：DefaultLocale / AutoDetectLocale |
 | UI | HN Unity Framework → UI | UI 设置：Toast 时长/并发/动画/遮罩/字号 |
