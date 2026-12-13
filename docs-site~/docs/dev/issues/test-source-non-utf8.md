@@ -1,8 +1,8 @@
-﻿---
+---
 title: 4 个 C# 文件与 package.json 非 UTF-8 编码，工具读取失败/中文乱码
 type: bug
 module: Build
-status: open
+status: done
 found: 2026-12-13
 project: HNFrameworkTest
 ---
@@ -32,3 +32,7 @@ project: HNFrameworkTest
 ## 相关代码/文档
 
 见上列文件。
+
+## 修复记录
+
+- 2026-12-13：已在 ix/test-defects 修复，提交 aa22e3；对应模块 EditMode 测试与全量 EditMode 测试通过。

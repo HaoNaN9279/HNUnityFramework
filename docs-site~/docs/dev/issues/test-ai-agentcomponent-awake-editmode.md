@@ -1,8 +1,8 @@
-﻿---
+---
 title: AIAgentComponentTests 7 条失败：EditMode 下 AddComponent 不触发 Awake，测试假设 Agent 已初始化
 type: bug
 module: AI
-status: open
+status: done
 found: 2026-12-13
 project: HNFrameworkTest
 ---
@@ -35,3 +35,7 @@ AI 组件测试全红，掩盖真实回归；需改测试（显式调用初始�
 
 - `Runtime/HN.Framework.Unity/Level/Logic/AI/AIAgentComponent.cs`
 - `Tests/HN.Framework.Unity.Tests/Level/Logic/AI/AIAgentComponentTests.cs:15-82`
+
+## 修复记录
+
+- 2026-12-13：已在 ix/test-defects 修复，提交 aa22e3；对应模块 EditMode 测试与全量 EditMode 测试通过。

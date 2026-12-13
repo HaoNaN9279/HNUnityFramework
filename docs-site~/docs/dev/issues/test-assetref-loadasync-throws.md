@@ -1,8 +1,8 @@
-﻿---
+---
 title: AddressableResolverTests 用同步 Throws 断言 async 方法，永远捕获不到异常
 type: bug
 module: Sheet
-status: open
+status: done
 found: 2026-12-13
 project: HNFrameworkTest
 ---
@@ -31,3 +31,7 @@ TestRunner EditMode 运行 `Capability.Sheet.AddressableResolverTests`。
 
 - `Tests/HN.Framework.Unity.Tests/Capability/Sheet/AddressableResolverTests.cs:17-24`
 - `Runtime/HN.Framework.Unity/Capability/Sheet/AssetRefExtensions.cs:25-32`
+
+## 修复记录
+
+- 2026-12-13：已在 ix/test-defects 修复，提交 aa22e3；对应模块 EditMode 测试与全量 EditMode 测试通过。
