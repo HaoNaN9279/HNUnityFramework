@@ -1,7 +1,10 @@
 #nullable enable
 
 using System;
+using System.Reflection;
 using FishNet.Managing;
+using FishNet.Managing.Server;
+using FishNet.Managing.Timing;
 using HN.Framework.Unity.Capability.Network;
 using NUnit.Framework;
 using UnityEngine;
@@ -101,6 +104,46 @@ namespace HN.Framework.Unity.Tests.Capability.Network
         public void IsHost_NotInitialized_ReturnsFalse()
         {
             Assert.That(_wrapper!.IsHost, Is.False);
+        }
+
+        #endregion
+
+        #region GetNetworkTickInfo
+
+        /// <summary>
+        /// 网络未启动时 GetNetworkTickInfo 返回 (0, 0, 0)。
+        /// </summary>
+        [Test]
+        public void GetNetworkTickInfo_NotStarted_ReturnsDefaults()
+        {
+            _wrapper!.Initialize(_fishNetManager!);
+
+            // EditMode 下 NetworkManager.Awake 不会执行，子管理器不会自动创建；
+            // 手动挂载并注入，覆盖「时序组件已就绪但服务端/客户端均未启动」的真实运行场景。
+            var timeManager = _gameObject!.GetComponent<TimeManager>() ?? _gameObject.AddComponent<TimeManager>();
+            var serverManager = _gameObject.GetComponent<ServerManager>() ?? _gameObject.AddComponent<ServerManager>();
+            SetPrivateProperty(_fishNetManager!, "TimeManager", timeManager);
+            SetPrivateProperty(_fishNetManager!, "ServerManager", serverManager);
+
+            var info = _wrapper.GetNetworkTickInfo();
+
+            Assert.That(info.tick, Is.EqualTo(0u),
+                "Tick should be 0 when network is not started.");
+            Assert.That(info.rtt, Is.EqualTo(0L),
+                "Round trip time should be 0 when network is not started.");
+            Assert.That(info.tickRate, Is.EqualTo(0),
+                "Tick rate should be 0 when network is not started.");
+        }
+
+        /// <summary>
+        /// 通过反射写入 FishNet 的私有 setter，模拟其初始化流程在 EditMode 下未执行的部分。
+        /// </summary>
+        private static void SetPrivateProperty(object target, string propertyName, object value)
+        {
+            var property = target.GetType().GetProperty(
+                propertyName, BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.Instance);
+            Assert.That(property, Is.Not.Null, $"Property '{propertyName}' should exist.");
+            property!.SetValue(target, value);
         }
 
         #endregion

@@ -78,6 +78,14 @@ namespace HN.Framework.Unity.Tests.Network.Prediction
             {
                 ReleaseReplicateData(data);
             }
+
+            /// <summary>
+            /// 公开 GetNetworkTickInfo 供测试调用。
+            /// </summary>
+            public (uint remoteTick, long rtt, ushort rate) PublicGetNetworkTickInfo()
+            {
+                return GetNetworkTickInfo();
+            }
         }
 
         [SetUp]
@@ -197,6 +205,22 @@ namespace HN.Framework.Unity.Tests.Network.Prediction
         {
             Assert.DoesNotThrow(() => _view!.PublicStoreReplicateInput(null!),
                 "Storing null input should not throw.");
+        }
+
+        /// <summary>
+        /// 网络未启动（视图未经 NetworkObject 初始化）时 GetNetworkTickInfo 返回 (0, 0, 0)。
+        /// </summary>
+        [Test]
+        public void GetNetworkTickInfo_NotStarted_ReturnsDefaults()
+        {
+            var info = _view!.PublicGetNetworkTickInfo();
+
+            Assert.That(info.remoteTick, Is.EqualTo(0u),
+                "Remote tick should be 0 when network is not started.");
+            Assert.That(info.rtt, Is.EqualTo(0L),
+                "Round trip time should be 0 when network is not started.");
+            Assert.That(info.rate, Is.EqualTo(0),
+                "Tick rate should be 0 when network is not started.");
         }
     }
 }
