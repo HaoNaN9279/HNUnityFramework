@@ -14,6 +14,7 @@ namespace HN.FrameworkTest.Tests.Unit.SubsystemA
     {
         private AttributeSet<int> _attributes;
         private AttributeType _hp;
+        private AttributeType _atk;
         private EffectPipeline<int> _effects;
         private BuffSystem<int> _buffs;
 
@@ -23,10 +24,12 @@ namespace HN.FrameworkTest.Tests.Unit.SubsystemA
             var definitions = new List<AttributeDefinition>
             {
                 new AttributeDefinition { Id = 1, Name = "HP", InitialValue = (Fixed64)100 },
+                new AttributeDefinition { Id = 2, Name = "Attack", InitialValue = (Fixed64)10 },
             };
             var manager = new AttributeTypeManager();
             manager.LoadFromDefinitions(definitions);
             _hp = manager.GetType("HP");
+            _atk = manager.GetType("Attack");
 
             _attributes = new AttributeSet<int>();
             _attributes.InitializeFromDefinitions(definitions);
@@ -52,6 +55,30 @@ namespace HN.FrameworkTest.Tests.Unit.SubsystemA
                         AttributeModifiers = new List<AttributeModifier<int>>
                         {
                             new AttributeModifier<int>(_hp, new Modifier<int>(1, ModifierOp.Add, (Fixed64)25, 0)),
+                        },
+                    },
+                },
+            };
+        }
+
+        private BuffSpec<int> CreateAttackSpec(Fixed64 duration = default, BuffStackRule rule = BuffStackRule.Single)
+        {
+            return new BuffSpec<int>
+            {
+                BuffId = 2,
+                Duration = duration,
+                StackRule = rule,
+                MaxStacks = 3,
+                ApplyEffects = new List<EffectSpec<int>>
+                {
+                    new EffectSpec<int>
+                    {
+                        EffectId = 2,
+                        Type = EffectType.Duration,
+                        Duration = (Fixed64)100,
+                        AttributeModifiers = new List<AttributeModifier<int>>
+                        {
+                            new AttributeModifier<int>(_atk, new Modifier<int>(2, ModifierOp.Add, (Fixed64)10, 0)),
                         },
                     },
                 },
@@ -177,19 +204,46 @@ namespace HN.FrameworkTest.Tests.Unit.SubsystemA
         [Test]
         public void RemoveBuff_RollsBackApplyEffectsModifiers()
         {
-            BuffHandle handle = _buffs.ApplyBuff(CreateSpec(duration: (Fixed64)10), 0, 1, _attributes, _effects);
-            Assert.That(_attributes.GetFinalValue(_hp), Is.EqualTo((Fixed64)125));
+            BuffHandle handle = _buffs.ApplyBuff(CreateAttackSpec(duration: (Fixed64)10), 0, 1, _attributes, _effects);
+            Assert.That(_attributes.GetFinalValue(_atk), Is.EqualTo((Fixed64)20));
 
-            _buffs.RemoveBuff(handle, _attributes, _effects);
+            Assert.That(_buffs.RemoveBuff(handle, _attributes, _effects), Is.True);
 
-            // 期望：移除 Buff 时回滚 ApplyEffects 施加的 Modifier。
-            // 现状见框架 issue combat-buff-effects-not-rolled-back.md。
-            if (_attributes.GetFinalValue(_hp) != (Fixed64)100)
-            {
-                Assert.Ignore("已知缺陷：BuffSystem.UnapplyModifierEffects 为空，移除 Buff 不回滚 ApplyEffects 的 Modifier。");
-            }
+            Assert.That(_attributes.GetFinalValue(_atk), Is.EqualTo((Fixed64)10));
+        }
 
-            Assert.That(_attributes.GetFinalValue(_hp), Is.EqualTo((Fixed64)100));
+        [Test]
+        public void Tick_ExpiryRollsBackApplyEffectsModifiers()
+        {
+            _buffs.ApplyBuff(CreateAttackSpec(duration: (Fixed64)2), 0, 1, _attributes, _effects);
+            Assert.That(_attributes.GetFinalValue(_atk), Is.EqualTo((Fixed64)20));
+
+            _buffs.Tick((Fixed64)3, _attributes, _effects);
+
+            Assert.That(_buffs.ActiveCount, Is.EqualTo(0));
+            Assert.That(_attributes.GetFinalValue(_atk), Is.EqualTo((Fixed64)10));
+        }
+
+        [Test]
+        public void ApplyBuff_Single_ReplaceRollsBackPreviousModifiers()
+        {
+            _buffs.ApplyBuff(CreateAttackSpec(duration: (Fixed64)10), 0, 1, _attributes, _effects);
+            _buffs.ApplyBuff(CreateAttackSpec(duration: (Fixed64)10), 0, 1, _attributes, _effects);
+
+            Assert.That(_attributes.GetFinalValue(_atk), Is.EqualTo((Fixed64)20));
+        }
+
+        [Test]
+        public void RemoveBuff_Multi_RollsBackAllStackModifiers()
+        {
+            var spec = CreateAttackSpec(duration: (Fixed64)10, rule: BuffStackRule.Multi);
+            _buffs.ApplyBuff(spec, 0, 1, _attributes, _effects);
+            BuffHandle handle = _buffs.ApplyBuff(spec, 0, 1, _attributes, _effects);
+            Assert.That(_attributes.GetFinalValue(_atk), Is.EqualTo((Fixed64)30));
+
+            Assert.That(_buffs.RemoveBuff(handle, _attributes, _effects), Is.True);
+
+            Assert.That(_attributes.GetFinalValue(_atk), Is.EqualTo((Fixed64)10));
         }
     }
 }

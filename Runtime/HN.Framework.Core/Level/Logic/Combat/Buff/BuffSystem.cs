@@ -91,7 +91,7 @@ namespace HN.Framework.Core.Level.Logic.Combat
                         var oldStacks = existing.Stacks;
                         existing.Stacks++;
                         existing.RemainingTime = spec.Duration; // 重置持续时间
-                        ApplyApplyEffects(spec, source, target, existing.TargetAttributes, effectPipeline);
+                        ApplyApplyEffects(existing, spec, source, target, existing.TargetAttributes, effectPipeline);
 
                         // Behaviour OnStackChanged
                         if (existing.Behaviour != null)
@@ -106,9 +106,9 @@ namespace HN.Framework.Core.Level.Logic.Combat
                     case BuffStackRule.Refresh:
                         // 刷新持续时间
                         existing.RemainingTime = spec.Duration;
-                        // 重新应用 ApplyEffects
-                        UnapplyModifierEffects(existing, existing.TargetAttributes);
-                        ApplyApplyEffects(spec, source, target, existing.TargetAttributes, effectPipeline);
+                        // 重新应用 ApplyEffects：先回滚旧 Modifier 再施加，避免重复叠加
+                        UnapplyModifierEffects(existing, effectPipeline);
+                        ApplyApplyEffects(existing, spec, source, target, existing.TargetAttributes, effectPipeline);
                         return existing.Handle;
 
                     case BuffStackRule.Extend:
@@ -141,7 +141,7 @@ namespace HN.Framework.Core.Level.Logic.Combat
             }
 
             // 应用 ApplyEffects
-            ApplyApplyEffects(spec, source, target, targetAttributes, effectPipeline);
+            ApplyApplyEffects(instance, spec, source, target, targetAttributes, effectPipeline);
 
             _activeBuffs.Add(instance);
             _handleIndexMap[handle] = _activeBuffs.Count - 1;
@@ -269,7 +269,7 @@ namespace HN.Framework.Core.Level.Logic.Combat
             instance.IsExpired = true;
 
             // 回滚 ApplyEffects 的 Modifier
-            UnapplyModifierEffects(instance, instance.TargetAttributes);
+            UnapplyModifierEffects(instance, effectPipeline);
 
             // 触发 RemoveEffects
             if (instance.Spec.RemoveEffects != null)
@@ -292,7 +292,7 @@ namespace HN.Framework.Core.Level.Logic.Combat
             return true;
         }
 
-        private void ApplyApplyEffects(BuffSpec<TId> spec, TId source, TId target,
+        private void ApplyApplyEffects(BuffInstance instance, BuffSpec<TId> spec, TId source, TId target,
             IAttributeSet<TId> targetAttributes, IEffectPipeline<TId> effectPipeline)
         {
             if (spec.ApplyEffects == null) return;
@@ -300,24 +300,25 @@ namespace HN.Framework.Core.Level.Logic.Combat
             for (int i = 0; i < spec.ApplyEffects.Count; i++)
             {
                 var effectHandle = effectPipeline.Apply(spec.ApplyEffects[i], source, target, targetAttributes);
-                // 找到正在处理的 BuffInstance 并记录 handle
-                if (_handleIndexMap.Count > 0)
+                // 记录到当前 Buff 实例，移除时按句柄回滚其 Modifier
+                if (effectHandle.IsValid)
                 {
-                    var instance = _activeBuffs[_activeBuffs.Count - 1];
-                    if (!instance.IsExpired && instance.Spec == spec)
-                    {
-                        instance.ApplyEffectHandles.Add(effectHandle);
-                    }
+                    instance.ApplyEffectHandles.Add(effectHandle);
                 }
             }
         }
 
-        private void UnapplyModifierEffects(BuffInstance instance, IAttributeSet<TId> targetAttributes)
+        private static void UnapplyModifierEffects(BuffInstance instance, IEffectPipeline<TId> effectPipeline)
         {
-            // 通过 EffectPipeline 移除效果时回滚 Modifier
-            // EffectPipeline 的 RemoveEffect 会自动回滚
-            // 但我们不直接存储 EffectPipeline 引用，所以此处简化
-            // 实际在 RemoveBuff 中通过 RemoveEffects 或 EffectPipeline.RemoveEffect 处理
+            for (int i = 0; i < instance.ApplyEffectHandles.Count; i++)
+            {
+                var handle = instance.ApplyEffectHandles[i];
+                if (handle.IsValid)
+                {
+                    effectPipeline.RemoveEffect(handle, instance.TargetAttributes);
+                }
+            }
+            instance.ApplyEffectHandles.Clear();
         }
 
         private BuffBehaviourContext<TId> CreateBehaviourContext(
