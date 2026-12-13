@@ -288,7 +288,7 @@ var restored = MemoryPackSerializer.Deserialize<PlayerData>(data);
 | 网络消息 5 种 | `MessageFormatters.cs` 中的格式化器 | `Capability/Network/MessageFormatters.cs` | 内网通信消息 |
 | `QuestInstance` / `AchievementInstance` / `CounterState` | `QuestFormatters.cs` 中的格式化器 | `Level/Logic/Quest/Serialization/QuestFormatters.cs` | 任务/成就/计数器运行时实例 |
 
-框架内置的 Core 层格式化器由 `FormattersInitializer.RegisterAll()` 注册，应用程序启动时调用 `UnityFormattersInitializer.RegisterAll()` 即可一次性注册（Core + Unity）。`ItemFormatters.RegisterAll()`（`Level/Logic/Inventory/ItemFormatters.cs`）目前未接入该链，序列化 `ItemInstance` 前需单独调用。
+框架内置的 Core 层格式化器由 `FormattersInitializer.RegisterAll()` 注册，应用程序启动时调用 `UnityFormattersInitializer.RegisterAll()` 即可一次性注册（Core + Unity）。`ItemFormatters.RegisterAll()`（`Level/Logic/Inventory/Serialization/ItemFormatters.cs`）目前未接入该链，序列化 `ItemInstance` 前需单独调用。
 
 ### 格式化器初始化流程
 
