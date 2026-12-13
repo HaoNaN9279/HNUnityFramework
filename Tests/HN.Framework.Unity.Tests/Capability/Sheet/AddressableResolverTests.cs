@@ -1,5 +1,6 @@
-#nullable enable
+﻿#nullable enable
 
+using System;
 using NUnit.Framework;
 using HN.Framework.Core.Level.Logic.Sheet;
 using HN.Framework.Unity.Capability.Sheet;
@@ -17,10 +18,9 @@ namespace HN.Framework.Unity.Tests.Capability.Sheet
         public void LoadAssetAsync_InvalidRef_ThrowsInvalidOperationException()
         {
             var invalidRef = AssetRef<UnityEngine.Object>.Empty;
+            var task = invalidRef.LoadAssetAsync<UnityEngine.Object>();
 
-            Assert.That(
-                () => invalidRef.LoadAssetAsync<UnityEngine.Object>(),
-                Throws.InvalidOperationException);
+            Assert.Throws<InvalidOperationException>(() => task.GetAwaiter().GetResult());
         }
 
         [Test]

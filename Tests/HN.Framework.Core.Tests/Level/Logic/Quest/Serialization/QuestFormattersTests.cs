@@ -2,6 +2,7 @@
 
 using NUnit.Framework;
 using HN.Framework.Core.Level.Logic.Quest;
+using HN.Framework.Core.Level.Logic.Quest.Serialization;
 using MemoryPack;
 using System.Collections.Generic;
 using FixedMathSharp;
@@ -11,6 +12,12 @@ namespace HN.Framework.Core.Tests.Level.Logic.Quest.Serialization
     [TestFixture]
     public class QuestFormattersTests
     {
+        [OneTimeSetUp]
+        public void RegisterQuestFormatters()
+        {
+            QuestFormatters.RegisterAll();
+        }
+
         [Test]
         public void QuestInstance_RoundTrip_PreservesData()
         {

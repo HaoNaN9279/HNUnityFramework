@@ -7,6 +7,7 @@ using HN.Framework.Core.Level;
 using HN.Framework.Core.Level.Logic.Entity;
 using HN.Framework.Core.Level.Logic.Sheet;
 using HN.Framework.Core.Level.Logic.Inventory.Serialization;
+using HN.Framework.Core.Level.Logic.Quest.Serialization;
 
 namespace HN.Framework.Core.Capability.Serialization
 {
@@ -45,6 +46,9 @@ namespace HN.Framework.Core.Capability.Serialization
             MessageFormatters.RegisterAll();
             GameplayTagFormatters.RegisterAll();
             PredictionInputFormatter.Register();
+
+            // Quest 运行时类型格式化器（未启用源生成器，需手写注册）
+            QuestFormatters.RegisterAll();
         }
     }
 }

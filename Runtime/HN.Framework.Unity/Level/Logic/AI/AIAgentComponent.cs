@@ -25,6 +25,12 @@ namespace HN.Framework.Unity.Level.Logic.AI
         public StrategyContext Context => _context;
         public bool AutoActivate { get; set; } = true;
 
+        /// <summary>
+        /// 可选：在 Awake 时注入到 Agent 决策管线战略层的策略。
+        /// 用于让 <see cref="AutoActivate"/> 在组件初始化时即有可执行的策略。
+        /// </summary>
+        public IDecisionStrategy AutoActivateStrategy { get; set; }
+
         private void Awake()
         {
             _agent = new AIAgent();
@@ -40,6 +46,11 @@ namespace HN.Framework.Unity.Level.Logic.AI
             // 替代原来的 MonoBehaviour.Update() 自驱动模式
             _driver = FindFirstObjectByType<GameWorldDriver>();
             _driver?.World?.AISystem?.Register(_agent);
+
+            if (AutoActivateStrategy != null)
+            {
+                _agent.Pipeline.SetLayer(PipelineLayer.Strategic, AutoActivateStrategy);
+            }
 
             if (AutoActivate) Activate();
         }
