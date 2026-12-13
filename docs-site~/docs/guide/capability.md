@@ -10,11 +10,39 @@ CapabilityModule 位于 DriverLayer 与 Level 之间，提供跨关卡复用的�
 | `IAssetManager` | ✅ | 资源管理器接口。已实现 `AssetManager`，支持 Addressables / AssetDatabase / Resources 三种 Operator |
 | `INetworkManager` | 🚧 | 网络服务接口。`FishNetNetworkManager` 骨架已创建，FishNet 封装待实现 |
 | `IInputManager` | ✅ | 输入管理器接口。InputSystem 封装，支持事件驱动的动作注册/注销、优先级屏蔽、自动设备检测 |
-| `IStorageProvider` | ✅ | 存储服务接口。提供 `Save` / `Load` / `Delete` 方法，接口已定义 |
+| `IStorageProvider` | ✅ | 存储服务接口。提供 `Save` / `Load` / `Delete` 方法，框架内置 `MemoryStorageProvider` 与 `FileStorageProvider` |
 | `IEventBus` | ✅ | 事件总线接口。支持 Subscribe/Unsubscribe/Publish/HasSubscribers，线程安全 |
 | `ICameraManager` | ✅ | 摄像机管理器接口。Cinemachine Brain 桥接，支持预设注册/激活/混合/振动 |
 | `ILocaleProvider` | ✅ | 本地化提供程序接口（多语言字符串查询、语言区域切换、变更事件）。已实现 LocaleManager，注入 GameWorld.LocaleProvider |
 | `IPhysicsWorld` | ✅ | 物理系统抽象接口。已实现 `PhysXWorld`，封装 UnityEngine.Physics/Physics2D，支持刚体创建、射线检测、碰撞事件 |
+
+## 存储实现
+
+`IStorageProvider` 以字符串键值对保存数据，框架提供两个实现：
+
+| 实现 | 行为 |
+|------|------|
+| `MemoryStorageProvider` | 进程内字典，重启后丢失，适合测试与临时数据 |
+| `FileStorageProvider` | 每个键保存为根目录下的一个 UTF-8 文件，构造时传入根目录，重启后保留 |
+
+```csharp
+using System.IO;
+using HN.Framework.Core.Capability;
+using UnityEngine;
+
+// 内存存储：仅当前进程有效
+IStorageProvider memory = new MemoryStorageProvider();
+
+// 文件存储：根目录由调用方决定，Unity 下通常放在 persistentDataPath
+IStorageProvider files = new FileStorageProvider(
+    Path.Combine(Application.persistentDataPath, "Saves"));
+
+files.Save("quest_progress", "{\"questId\":1}");
+string value = files.Load("quest_progress"); // 键不存在时返回 null
+files.Delete("quest_progress");
+```
+
+键名在文件实现中会转义为安全的文件名，允许包含 `/`、`\` 等字符，不会逃逸出根目录。两个实现均不保证线程安全。
 
 ## 模块配置系统
 

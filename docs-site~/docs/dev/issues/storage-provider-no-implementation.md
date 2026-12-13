@@ -2,7 +2,7 @@
 title: IStorageProvider 只有接口没有运行时实现，Quest/存档功能无法落地
 type: incomplete
 module: Storage
-status: open
+status: done
 found: 2026-12-13
 project: HNFrameworkTest
 ---
@@ -30,3 +30,16 @@ project: HNFrameworkTest
 
 - `packages/HNUnityFramework/Runtime/HN.Framework.Core/Capability/Storage/IStorageProvider.cs`
 - `packages/HNUnityFramework/Runtime/HN.Framework.Core/Level/Logic/Quest/QuestManager.cs`
+- `Runtime/HN.Framework.Core/Capability/Storage/MemoryStorageProvider.cs`
+- `Runtime/HN.Framework.Core/Capability/Storage/FileStorageProvider.cs`
+- `Tests/HNUnityFramework.Unit.PlatformAdapters.Tests/StorageTests.cs`
+
+## 修复
+
+提交 `0542322`（分支 `feat/storage-runtime`）：
+
+- 新增 `MemoryStorageProvider`：进程内字典实现，适合测试与临时数据。
+- 新增 `FileStorageProvider`：每个键对应根目录下的 UTF-8 文件，根目录由调用方传入；键名经 `Uri.EscapeDataString` 转义，避免路径逃逸。
+- 接口签名不变，仅补充 XML 文档；补全 `docs-site~/docs/guide/capability.md` 与 `core.md` 的用法说明。
+- 新增 `StorageTests`（15 条），覆盖读写覆盖、删除、缺键返回 null、参数校验、跨实例持久化与路径安全；`HNUnityFramework.Unit.PlatformAdapters.Tests` EditMode 31/31 通过。
+- 遗留：`QuestManager.SaveProgress/LoadProgress` 仍为 TODO，序列化逻辑不在本 issue 范围。
