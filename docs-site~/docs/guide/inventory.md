@@ -218,7 +218,7 @@ ItemInstance.WorldEntityId → Entity(entityId) → EntityView(GameObject)
 
 ## 序列化
 
-`ItemInstance` 使用自定义 MemoryPack 格式化器 `ItemInstanceFormatter`，在 `FormattersInitializer.RegisterAll()` 中自动注册：
+`ItemInstance` 使用自定义 MemoryPack 格式化器 `ItemInstanceFormatter`，需在初始化时调用 `ItemFormatters.RegisterAll()` 注册（`FormattersInitializer.RegisterAll()` 会转调）：
 
 ```csharp
 // 序列化
